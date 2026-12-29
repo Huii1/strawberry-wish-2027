@@ -414,7 +414,7 @@ export function App() {
           }`}
         >
           <div className="flex items-center gap-2">
-            <img src="/bunny-icon.svg" alt="草莓兔" className="h-8 w-8 rounded-xl shadow-sm" />
+            <img src="./bunny-icon.svg" alt="草莓兔" className="h-8 w-8 rounded-xl shadow-sm" />
             <div>
               <div className="font-cute text-base leading-tight text-[#5A3643]">
                 {isGirl ? state.settings.siteTitle : `${state.settings.boyName} · 控制台`}

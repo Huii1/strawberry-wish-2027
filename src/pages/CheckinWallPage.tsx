@@ -5,6 +5,11 @@ import { Camera, Moon, Download, CheckCircle2, Sparkles, BookOpen, X } from 'luc
 import type { AppState, CheckinRecord, CheckinTag, MoodType, SubjectName } from '../types';
 import { composePolaroidDataUrl } from '../components/PolaroidComposer';
 import { getGaokaoCountdown } from '../utils/scheduleEngine';
+import {
+  NIGHT_CHECKIN_REWARD_COINS,
+  PHOTO_CHECKIN_REWARD_COINS,
+  getDailyQuotaSnapshot,
+} from '../utils/antiCheat';
 import { dataStore } from '../services/dataStore';
 
 const SUBJECTS: SubjectName[] = ['数学', '英语', '语文', '物理', '化学', '生物', '政治', '历史', '地理', '综合'];
@@ -26,7 +31,9 @@ const STAMP_STYLE: Record<string, { bg: string; emoji: string }> = {
 
 interface CheckinWallPageProps {
   state: AppState;
-  onAddCheckin: (record: Omit<CheckinRecord, 'id' | 'createdAt' | 'dateKey'>) => void;
+  onAddCheckin: (
+    record: Omit<CheckinRecord, 'id' | 'createdAt' | 'dateKey' | 'coinsEarned'>
+  ) => { ok: boolean; reason?: string; grantedCoins: number };
   onToggleMastered: (checkinId: string) => void;
 }
 
@@ -37,6 +44,7 @@ export function CheckinWallPage({
 }: CheckinWallPageProps) {
   const [viewMode, setViewMode] = useState<'wall' | 'flashcards'>('wall');
   const [modalMode, setModalMode] = useState<'none' | 'photo' | 'night'>('none');
+  const [toast, setToast] = useState<string | null>(null);
 
   // 表单状态
   const [subject, setSubject] = useState<SubjectName>('数学');
@@ -48,8 +56,16 @@ export function CheckinWallPage({
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
 
+  const submitLockRef = useRef(false);
+  const previewSeqRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const daysLeft = getGaokaoCountdown(new Date(), state.settings.examDateIso).days;
+  const quota = getDailyQuotaSnapshot(state);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  };
 
   const generatePreview = async (
     file: File,
@@ -58,6 +74,7 @@ export function CheckinWallPage({
     m: MoodType,
     n: string
   ) => {
+    const seq = ++previewSeqRef.current;
     try {
       const composed = await composePolaroidDataUrl({
         file,
@@ -68,9 +85,13 @@ export function CheckinWallPage({
         mood: m,
         note: n,
       });
-      setPreviewUrl(composed);
+      if (seq === previewSeqRef.current) {
+        setPreviewUrl(composed);
+      }
     } catch {
-      // ignore
+      if (seq === previewSeqRef.current) {
+        showToast('图片解析失败啦，换一张清晰的照片试试吧📸');
+      }
     }
   };
 
@@ -82,33 +103,41 @@ export function CheckinWallPage({
   };
 
   const handleSubmitPhoto = async () => {
+    if (submitLockRef.current || submitting) return;
+    if (!rawFile || !previewUrl) {
+      showToast('请先拍一张草稿纸 / 错题本 / 笔记照片再打卡哟📸');
+      return;
+    }
+
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
-      let finalUrl = previewUrl;
-      if (rawFile) {
-        finalUrl = await composePolaroidDataUrl({
-          file: rawFile,
-          girlName: state.settings.girlName,
-          daysLeft,
-          subject,
-          tag,
-          mood,
-          note,
-        });
-        finalUrl = await dataStore.uploadPhoto(finalUrl);
-      }
+      const composed = await composePolaroidDataUrl({
+        file: rawFile,
+        girlName: state.settings.girlName,
+        daysLeft,
+        subject,
+        tag,
+        mood,
+        note,
+      });
+      const uploadRes = await dataStore.uploadPhoto(composed);
 
-      onAddCheckin({
+      const res = onAddCheckin({
         kind: 'photo',
         subject,
         tag,
         mood,
         effortStars,
         note: note.trim() || `${state.settings.girlName}完成一次超棒的${subject}${tag}打卡！`,
-        photoDataUrl: finalUrl || undefined,
+        photoDataUrl: uploadRes.url,
         mastered: false,
-        coinsEarned: 20,
       });
+
+      if (!res.ok) {
+        showToast(res.reason || '打卡提交失败');
+        return;
+      }
 
       void confetti({
         particleCount: 60,
@@ -117,29 +146,54 @@ export function CheckinWallPage({
         colors: ['#FF6B9D', '#FFE17D', '#FFFFFF'],
       });
 
+      showToast(
+        res.grantedCoins > 0
+          ? `拍立得打卡成功！入账 +${res.grantedCoins} 🍓${uploadRes.cloudUploaded ? '，已同步给陪伴官盖小红花啦' : '（当前照片暂存本机）'}`
+          : '拍立得手账已送达陪伴官啦！今天的小金库已满满当当，等他来盖小红花哟🌸'
+      );
       resetModal();
+    } catch {
+      showToast('拍立得合成或上传失败了，请换一张图或稍后再试📸');
     } finally {
       setSubmitting(false);
+      submitLockRef.current = false;
     }
   };
 
   const handleSubmitNight = () => {
-    onAddCheckin({
-      kind: 'night_quick',
-      subject: '综合',
-      tag: '晚安打卡',
-      mood,
-      effortStars,
-      note: note.trim() || '今天住校也有认真听课写作业，晚安陪伴官🌙',
-      coinsEarned: 15,
-    });
-    void confetti({
-      particleCount: 45,
-      spread: 55,
-      origin: { y: 0.65 },
-      colors: ['#C8A6FF', '#FF9EBB', '#FFE17D'],
-    });
-    resetModal();
+    if (submitLockRef.current) return;
+    if (!quota.canNightCheckin) {
+      showToast('今天的晚安轻打卡已经完成啦，早点乖乖休息哟🌙');
+      resetModal();
+      return;
+    }
+
+    submitLockRef.current = true;
+    try {
+      const res = onAddCheckin({
+        kind: 'night_quick',
+        subject: '综合',
+        tag: '晚安打卡',
+        mood,
+        effortStars,
+        note: note.trim() || '今天住校也有认真听课写作业，晚安陪伴官🌙',
+      });
+      if (!res.ok) {
+        showToast(res.reason || '今日已完成晚安打卡');
+        return;
+      }
+
+      void confetti({
+        particleCount: 45,
+        spread: 55,
+        origin: { y: 0.65 },
+        colors: ['#C8A6FF', '#FF9EBB', '#FFE17D'],
+      });
+      showToast(`晚安打卡成功！入账 +${res.grantedCoins} 🍓，早点盖好被子睡觉哟🌙`);
+      resetModal();
+    } finally {
+      submitLockRef.current = false;
+    }
   };
 
   const resetModal = () => {
@@ -164,11 +218,22 @@ export function CheckinWallPage({
 
   return (
     <div className="space-y-4">
+      {toast && (
+        <div className="fixed left-1/2 top-16 z-50 w-[90%] max-w-sm -translate-x-1/2 rounded-full border-2 border-[#FF8FB5] bg-white px-4 py-2.5 text-center text-xs font-black text-[#D93E74] shadow-lg">
+          {toast}
+        </div>
+      )}
+
       {/* 双打卡入口卡片 */}
       <section className="card-kawaii p-4">
-        <h2 className="font-cute text-lg text-[#5A3643]">📸 拍立得学习手账</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-cute text-lg text-[#5A3643]">📸 拍立得学习手账</h2>
+          <span className="rounded-full bg-[#FFF0F6] px-2.5 py-0.5 text-[10px] font-black text-[#D93E74]">
+            🌸 实时同步给陪伴官
+          </span>
+        </div>
         <p className="mt-0.5 text-xs font-semibold text-[#9A7281]">
-          拍下草稿纸或错题本自动生成粉色 2027 高考水印拍立得，同步给专属陪伴官盖小红花！
+          拍下真实草稿纸或错题本生成粉色 2027 高考拍立得，同步给专属陪伴官盖小红花！
         </p>
 
         <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -178,15 +243,24 @@ export function CheckinWallPage({
             className="btn-kawaii whitespace-nowrap px-2 py-3 text-[11px]"
           >
             <Camera className="h-3.5 w-3.5 shrink-0" />
-            拍立得打卡 +20🍓
+            {quota.photoRewardRemaining > 0
+              ? `拍立得打卡 +${PHOTO_CHECKIN_REWARD_COINS}🍓`
+              : '拍立得记手账'}
           </button>
           <button
             type="button"
+            disabled={!quota.canNightCheckin}
             onClick={() => setModalMode('night')}
-            className="btn-kawaii-cream whitespace-nowrap px-2 py-3 text-[11px]"
+            className={`whitespace-nowrap px-2 py-3 text-[11px] ${
+              quota.canNightCheckin
+                ? 'btn-kawaii-cream'
+                : 'inline-flex cursor-not-allowed items-center justify-center gap-1 rounded-full border-2 border-[#EBD6DE] bg-[#F8EFF3] font-black text-[#B395A1]'
+            }`}
           >
             <Moon className="h-3.5 w-3.5 shrink-0 text-[#A78BFA]" />
-            晚安轻打卡 +15🍓
+            {quota.canNightCheckin
+              ? `晚安轻打卡 +${NIGHT_CHECKIN_REWARD_COINS}🍓`
+              : '今日已晚安打卡 ✓'}
           </button>
         </div>
       </section>
@@ -331,7 +405,7 @@ export function CheckinWallPage({
         </div>
       )}
 
-      {/* 拍立得拍照打卡弹窗 */}
+      {/* 拍立得拍照打卡弹窗（强制必须选图/拍照才可提交） */}
       <AnimatePresence>
         {modalMode === 'photo' && (
           <motion.div
@@ -355,11 +429,11 @@ export function CheckinWallPage({
                 </button>
               </div>
 
+              {/* 去掉 capture="environment" 让手机同时支持拍照和从相册挑图 */}
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={handleFileChange}
                 className="hidden"
               />
@@ -397,7 +471,7 @@ export function CheckinWallPage({
                     className="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#FF9EBB] bg-[#FFF5F9] py-8 text-[#D93E74]"
                   >
                     <Camera className="h-9 w-9" />
-                    <span className="mt-2 text-sm font-black">点击拍照或从相册选图</span>
+                    <span className="mt-2 text-sm font-black">点击拍照或从相册选图（必填）</span>
                     <span className="mt-0.5 text-[11px] font-semibold text-[#9A7281]">
                       自动合成粉色「2027高考倒计时 {daysLeft} 天」拍立得水印
                     </span>
@@ -481,19 +555,25 @@ export function CheckinWallPage({
 
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || !rawFile || !previewUrl}
                 onClick={handleSubmitPhoto}
-                className="btn-kawaii mt-4 w-full py-3 text-sm"
+                className="btn-kawaii mt-4 w-full py-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" />
-                {submitting ? '正在合成同步中…' : '发布打卡并领 +20 草莓币🍓'}
+                {submitting
+                  ? '正在合成同步中…'
+                  : !rawFile
+                    ? '先拍一张学习照片才能发布哟📸'
+                    : quota.photoRewardRemaining > 0
+                      ? `发布打卡并领 +${PHOTO_CHECKIN_REWARD_COINS} 草莓币🍓`
+                      : '发布拍立得手账发给陪伴官🌸'}
               </button>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* 30秒住校晚安轻打卡弹窗 */}
+      {/* 30秒住校晚安轻打卡弹窗（每日限领 1 次） */}
       <AnimatePresence>
         {modalMode === 'night' && (
           <motion.div
@@ -517,7 +597,7 @@ export function CheckinWallPage({
                 </button>
               </div>
               <p className="mt-1 text-xs font-semibold text-[#9A7281]">
-                22:00 下晚自习辛苦啦！不用拍图也能 30 秒报个平安领草莓币，早点睡觉哦～
+                22:00 下晚自习辛苦啦！每天睡前报一次平安领草莓币，早点休息哦～
               </p>
 
               <div className="mt-4 space-y-3">
@@ -573,10 +653,13 @@ export function CheckinWallPage({
 
               <button
                 type="button"
+                disabled={!quota.canNightCheckin}
                 onClick={handleSubmitNight}
-                className="btn-kawaii mt-4 w-full py-3 text-sm"
+                className="btn-kawaii mt-4 w-full py-3 text-sm disabled:opacity-50"
               >
-                🌙 提交晚安打卡 (+15 草莓币)
+                {quota.canNightCheckin
+                  ? `🌙 提交晚安打卡 (+${NIGHT_CHECKIN_REWARD_COINS} 草莓币)`
+                  : '今日已完成晚安打卡 ✓'}
               </button>
             </motion.div>
           </motion.div>

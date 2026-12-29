@@ -1,12 +1,14 @@
 import type { AppState, GachaPrize, RewardItem } from '../types';
 import { formatDateKey, formatWeekKey, GAOKAO_2027_ISO } from '../utils/scheduleEngine';
 
+export const CURRENT_SCHEMA_VERSION = 2;
+
 export const DEFAULT_REWARDS: RewardItem[] = [
-  // 第一梯队：0 元异地高甜特权券（不限次，随时情绪充电）
+  // 第一梯队：甜蜜心动特权券（随时兑换，情绪满电）
   {
     id: 'rw-voice-goodnight',
     title: '专属哄睡 / 早安语音券',
-    description: '专属陪伴官录一条 ≥1 分钟的温柔语音或睡前小故事，只给王木木听',
+    description: '专属陪伴官录一条温柔语音或睡前小故事，只给王木木一个人听🎧',
     emoji: '🎧',
     category: 'free_love',
     costCoins: 25,
@@ -18,7 +20,7 @@ export const DEFAULT_REWARDS: RewardItem[] = [
   {
     id: 'rw-listen-30',
     title: '无条件倾听不讲道理券',
-    description: '连麦吐槽 30 分钟，绝对不讲大道理、不教育，100% 站王木木这边抱抱',
+    description: '连麦吐槽 30 分钟，绝对不讲大道理、不教育，完完全全站王木木这边抱抱',
     emoji: '💬',
     category: 'free_love',
     costCoins: 30,
@@ -30,7 +32,7 @@ export const DEFAULT_REWARDS: RewardItem[] = [
   {
     id: 'rw-praise-10',
     title: '彩虹屁专属夸夸 10 分钟',
-    description: '发长文或语音花式夸爆王木木的闪光点，直到她眉开眼笑充满电',
+    description: '发长文或语音花式夸爆王木木的闪光点，直到她眉开眼笑充满电✨',
     emoji: '🌈',
     category: 'free_love',
     costCoins: 30,
@@ -40,9 +42,21 @@ export const DEFAULT_REWARDS: RewardItem[] = [
     enabled: true,
   },
   {
+    id: 'rw-handwrite-card',
+    title: '专属手写加油小卡片券',
+    description: '陪伴官亲手写一张满满鼓励的小卡片拍给你，还可以指定写你想听的一句悄悄话✍️',
+    emoji: '✍️',
+    category: 'free_love',
+    costCoins: 40,
+    estimatedRmb: 0,
+    limitPeriod: 'none',
+    limitCount: 99,
+    enabled: true,
+  },
+  {
     id: 'rw-cloud-cinema',
     title: '异地云影院连麦看片券',
-    description: '周末晚上由王木木挑一部电影/动漫，开连麦同步看并陪她一起吐槽',
+    description: '周末晚上由王木木挑一部喜欢的电影或动漫，开连麦同步看并陪你一起吐槽🎬',
     emoji: '🎬',
     category: 'free_love',
     costCoins: 50,
@@ -54,7 +68,7 @@ export const DEFAULT_REWARDS: RewardItem[] = [
   {
     id: 'rw-peace-card',
     title: '免生气即时和好金牌券',
-    description: '闹小别扭出示立停休战，陪伴官立刻主动温柔哄好（永久不过期）',
+    description: '闹小别扭出示立停休战，陪伴官立刻主动温柔哄好（永久有效哟💌）',
     emoji: '💌',
     category: 'free_love',
     costCoins: 60,
@@ -63,24 +77,12 @@ export const DEFAULT_REWARDS: RewardItem[] = [
     limitCount: 99,
     enabled: true,
   },
-  {
-    id: 'rw-avatar-decide',
-    title: '情侣头像一周决定权',
-    description: '这周两人的微信头像和可爱个性签名，全部由王木木拍板指定！',
-    emoji: '🎀',
-    category: 'free_love',
-    costCoins: 45,
-    estimatedRmb: 0,
-    limitPeriod: 'none',
-    limitCount: 99,
-    enabled: true,
-  },
 
-  // 第二梯队：10~25 元异地远程投喂券（每周限兑，稳控月度 100-200 基金）
+  // 第二梯队：馋嘴投喂小食（每周限兑，保留新鲜期待感）
   {
     id: 'rw-chips-pack',
     title: '宅家快乐薯片 / 零食投喂券',
-    description: '周五/周六刷题馋嘴必备！陪伴官远程买你最爱的薯片或小零食送到家（约 ¥15）',
+    description: '周五/周六刷题馋嘴必备！挑好你最爱的薯片或小零食，陪伴官远程闪送到家🍟',
     emoji: '🍟',
     category: 'snack_treat',
     costCoins: 170,
@@ -92,7 +94,7 @@ export const DEFAULT_REWARDS: RewardItem[] = [
   {
     id: 'rw-milktea',
     title: '周末续命奶茶远程点单券',
-    description: '周六下午刷题累了？选好口味糖度，陪伴官远程闪送一杯热乎奶茶（约 ¥18）',
+    description: '周六下午刷题累了？选好最爱的口味和糖度，陪伴官远程送上一杯热乎奶茶🧋',
     emoji: '🧋',
     category: 'snack_treat',
     costCoins: 210,
@@ -104,7 +106,7 @@ export const DEFAULT_REWARDS: RewardItem[] = [
   {
     id: 'rw-stationery',
     title: '粉色高颜值贴纸 / 文具盲袋',
-    description: '挑一套可可爱爱的三丽鸥风刷题笔或手账贴纸直接快递寄给木木（约 ¥15）',
+    description: '挑一套可可爱爱的三丽鸥风刷题笔或手账贴纸，跨越城市快递寄给努力的木木✏️',
     emoji: '✏️',
     category: 'snack_treat',
     costCoins: 180,
@@ -114,11 +116,11 @@ export const DEFAULT_REWARDS: RewardItem[] = [
     enabled: true,
   },
 
-  // 第三梯队：35~80 元月度通关大赏（每月限兑 1 次）
+  // 第三梯队：月度星光大赏（每月限定 1 次）
   {
     id: 'rw-movie-ticket',
     title: '周末解压单人电影票券',
-    description: '模考完去放松一场！陪伴官直接帮你出票看一部近期想看的电影（约 ¥40）',
+    description: '模考完去放松一场吧！挑一部近期想看的电影，陪伴官直接帮你出票看个痛快🎟️',
     emoji: '🎟️',
     category: 'monthly_boss',
     costCoins: 460,
@@ -130,7 +132,7 @@ export const DEFAULT_REWARDS: RewardItem[] = [
   {
     id: 'rw-mystery-box',
     title: '月底「异地惊喜快递小盲盒」',
-    description: '月度满勤大赏！陪伴官亲自挑选几样爱吃零食 + 可爱发夹 + 一封手写信打包寄给你（¥60-80内）',
+    description: '月度满勤大赏！陪伴官亲自挑选几样爱吃零食 + 可爱发夹 + 一封手写信打包寄给你🎁',
     emoji: '🎁',
     category: 'monthly_boss',
     costCoins: 780,
@@ -150,7 +152,7 @@ export const GACHA_PRIZES: GachaPrize[] = [
     weight: 26,
     estimatedRmb: 0,
     effect: 'voucher',
-    description: '解锁陪伴官手打 200 字走心小作文一封，夸夸辛苦住校的王木木！',
+    description: '解锁陪伴官手打 200 字走心小作文一封，狠狠夸夸辛苦住校的王木木！',
   },
   {
     id: 'gp-2',
@@ -164,14 +166,14 @@ export const GACHA_PRIZES: GachaPrize[] = [
   },
   {
     id: 'gp-3',
-    title: '草莓币暴击返现 +45 币',
+    title: '草莓币幸运加倍 +45 币',
     emoji: '🍓',
     rarity: 'sweet',
     weight: 18,
     estimatedRmb: 0,
     effect: 'bonus_coins',
     bonusCoins: 45,
-    description: '欧气小爆发！直接赚回扭蛋币还净赚 +10 草莓币！',
+    description: '幸运小爆发！直接抱走 45 颗闪闪发光的草莓币，瞬间满血回本还多赚 10 颗哟！',
   },
   {
     id: 'gp-4',
@@ -185,23 +187,23 @@ export const GACHA_PRIZES: GachaPrize[] = [
   },
   {
     id: 'gp-5',
-    title: '加餐小零食 10 元券',
+    title: '馋嘴加餐小零食券',
     emoji: '🍪',
     rarity: 'rare',
     weight: 15,
     estimatedRmb: 10,
     effect: 'voucher',
-    description: '哇塞抽到稀有款！陪伴官给你发一包小饼干 / 辣条 / 薯片加餐费（约 ¥10）！',
+    description: '哇塞抽到馋嘴加餐惊喜！陪伴官立刻给你投喂一包最爱的小饼干 / 辣条 / 薯片哟！',
   },
   {
     id: 'gp-6',
-    title: '欧皇隐藏款 · 奶茶免单券',
+    title: '星光特别款 · 奶茶免单券',
     emoji: '👑',
     rarity: 'legend',
     weight: 5,
     estimatedRmb: 18,
     effect: 'voucher',
-    description: '5% 超稀有欧皇降临！！不扣商城额度，直接白嫖陪伴官一杯最爱的奶茶（约 ¥18）！',
+    description: '超级幸运的星光大惊喜降临！！不占商城限兑名额，直接解锁陪伴官送上的一杯最爱奶茶！',
   },
 ];
 
@@ -210,6 +212,7 @@ export function createInitialState(now: Date = new Date()): AppState {
   const weekKey = formatWeekKey(now);
 
   return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     settings: {
       siteTitle: '王木木的草莓星愿屋',
       girlName: '王木木',
@@ -229,8 +232,10 @@ export function createInitialState(now: Date = new Date()): AppState {
     weeklyLeavePasses: 1,
     gachaPullsThisWeek: 0,
     gachaWeekKey: weekKey,
+    lastCompletedSessionId: null,
     liveFocus: {
       isFocusing: false,
+      sessionId: null,
       subject: '数学',
       durationMinutes: 25,
       startedAt: null,

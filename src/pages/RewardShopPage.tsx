@@ -1,24 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Gift, Sparkles, Ticket, CheckCircle2, Clock } from 'lucide-react';
 import type { AppState, GachaPrize, RewardCategory, RewardItem } from '../types';
 import { canRedeemReward, formatWeekKey } from '../utils/scheduleEngine';
-import { GACHA_PRIZES } from '../data/defaultState';
 
 const GACHA_COST = 35;
 const GACHA_WEEKLY_LIMIT = 3;
 
 const CATEGORY_TABS: { key: RewardCategory; label: string; badge: string }[] = [
-  { key: 'free_love', label: '0元异地高甜券', badge: '随时换' },
-  { key: 'snack_treat', label: '远程零食/奶茶', badge: '每周限兑' },
-  { key: 'monthly_boss', label: '月度盲盒大赏', badge: '每月限兑' },
+  { key: 'free_love', label: '甜蜜心动特权', badge: '随时兑' },
+  { key: 'snack_treat', label: '馋嘴投喂小食', badge: '每周限兑' },
+  { key: 'monthly_boss', label: '月度星光大赏', badge: '每月限定' },
 ];
 
 interface RewardShopPageProps {
   state: AppState;
-  onRedeem: (reward: RewardItem) => void;
-  onPullGacha: (prize: GachaPrize, cost: number) => void;
+  onRedeem: (reward: RewardItem) => boolean;
+  onPullGacha: (cost: number) => { ok: boolean; prize?: GachaPrize; reason?: string };
 }
 
 export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageProps) {
@@ -27,6 +26,17 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
   const [spinning, setSpinning] = useState(false);
   const [wonPrize, setWonPrize] = useState<GachaPrize | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const gachaLockRef = useRef(false);
+  const gachaTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (gachaTimerRef.current !== null) {
+        window.clearTimeout(gachaTimerRef.current);
+      }
+      gachaLockRef.current = false;
+    };
+  }, []);
 
   const currentWeekKey = formatWeekKey();
   const pullsUsed = state.gachaWeekKey === currentWeekKey ? state.gachaPullsThisWeek : 0;
@@ -38,9 +48,9 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
   };
 
   const handleGacha = () => {
-    if (spinning) return;
+    if (spinning || gachaLockRef.current) return;
     if (pullsLeft <= 0) {
-      showToast('本周 3 次扭蛋已抽完，下周一刷新欧气哟～');
+      showToast('本周 3 次扭蛋已抽完，下周一刷新好运哟～');
       return;
     }
     if (state.coins < GACHA_COST) {
@@ -48,25 +58,21 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
       return;
     }
 
+    gachaLockRef.current = true;
     setSpinning(true);
-    window.setTimeout(() => {
-      const totalWeight = GACHA_PRIZES.reduce((acc, p) => acc + p.weight, 0);
-      let roll = Math.random() * totalWeight;
-      let picked = GACHA_PRIZES[0];
-      for (const p of GACHA_PRIZES) {
-        roll -= p.weight;
-        if (roll <= 0) {
-          picked = p;
-          break;
-        }
+    gachaTimerRef.current = window.setTimeout(() => {
+      gachaTimerRef.current = null;
+      const res = onPullGacha(GACHA_COST);
+      setSpinning(false);
+      gachaLockRef.current = false;
+      if (!res.ok || !res.prize) {
+        showToast(res.reason || '草莓币不足或本周扭蛋次数已用完哟～');
+        return;
       }
 
-      setSpinning(false);
-      setWonPrize(picked);
-      onPullGacha(picked, GACHA_COST);
-
+      setWonPrize(res.prize);
       void confetti({
-        particleCount: picked.rarity === 'legend' ? 110 : 65,
+        particleCount: res.prize.rarity === 'legend' ? 110 : 65,
         spread: 75,
         origin: { y: 0.55 },
         colors: ['#FF5C93', '#FFE17D', '#C8A6FF', '#FFFFFF'],
@@ -80,7 +86,11 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
       showToast(check.reason || '暂不可兑换');
       return;
     }
-    onRedeem(reward);
+    const ok = onRedeem(reward);
+    if (!ok) {
+      showToast('暂时无法兑换，请稍后再试哟～');
+      return;
+    }
     void confetti({
       particleCount: 65,
       spread: 65,
@@ -103,7 +113,9 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
       {/* 顶部钱包余额 + 商城/卡包切换 */}
       <section className="card-kawaii flex items-center justify-between gap-2 p-4">
         <div className="min-w-0">
-          <div className="whitespace-nowrap text-[11px] font-extrabold text-[#9A7281]">王木木的小金库</div>
+          <div className="whitespace-nowrap text-[11px] font-extrabold text-[#9A7281]">
+            {state.settings.girlName}的小金库
+          </div>
           <div className="font-cute mt-0.5 whitespace-nowrap text-2xl text-[#FF5C93]">🍓 {state.coins} 币</div>
         </div>
         <div className="flex shrink-0 gap-1.5">
@@ -130,16 +142,16 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
 
       {section === 'shop' ? (
         <>
-          {/* 粉色萌系扭蛋盲盒机 */}
+          {/* 粉色萌系扭蛋盲盒机（浪漫神秘盲盒文案） */}
           <section className="card-kawaii relative overflow-hidden bg-gradient-to-br from-[#FFF0F6] via-white to-[#FFF7E2] p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex-1">
                 <div className="inline-flex items-center gap-1 rounded-full bg-[#FFE17D] px-2.5 py-0.5 text-[10px] font-black text-[#6B4423]">
-                  <Sparkles className="h-3 w-3" /> 每周限抽 {GACHA_WEEKLY_LIMIT} 次 · 剩余 {pullsLeft} 次
+                  <Sparkles className="h-3 w-3" /> 每周限扭 {GACHA_WEEKLY_LIMIT} 次 · 剩余 {pullsLeft} 次
                 </div>
                 <h2 className="font-cute mt-1.5 text-lg text-[#FF5C93]">🎀 粉色草莓扭蛋盲盒机</h2>
                 <p className="mt-0.5 text-[11px] font-bold leading-relaxed text-[#8C6573]">
-                  35 币抽一次！藏着情话小作文、返现草莓币、10元加餐零食券与 5% 欧皇奶茶免单券！
+                  35 币扭一颗盲盒！藏着走心情话小作文、幸运草莓币、馋嘴小零食，还有甜甜的星光奶茶大惊喜哟✨
                 </p>
                 <button
                   type="button"
@@ -173,7 +185,7 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
             </div>
           </section>
 
-          {/* 三大梯队商城分类 */}
+          {/* 三大梦幻商城分类 */}
           <div className="grid grid-cols-3 gap-2">
             {CATEGORY_TABS.map((t) => (
               <button
@@ -237,7 +249,7 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
             <div className="card-kawaii-soft p-8 text-center">
               <Ticket className="mx-auto h-9 w-9 text-[#FF9EBB]" />
               <p className="mt-2 text-xs font-bold text-[#9A7281]">
-                卡包还是空空的～快去跑个番茄钟赚草莓币，换一张专属陪伴官特权券或零食外卖券吧！
+                卡包还是空空的～快去跑个番茄钟赚草莓币，换一张专属心动特权券或馋嘴投喂券吧！
               </p>
             </div>
           ) : (
@@ -258,7 +270,7 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black ${
                       r.status === 'fulfilled'
                         ? 'bg-[#DFFBF0] text-[#177858]'
                         : 'bg-[#FFF4D6] text-[#9A580B]'
@@ -293,7 +305,7 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#5A3643]/45 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#5A3643]/45 p-4 backdrop-blur-sm"
             onClick={() => setWonPrize(null)}
           >
             <motion.div
@@ -313,10 +325,10 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
                 }`}
               >
                 {wonPrize.rarity === 'legend'
-                  ? '👑 5% 欧皇隐藏款降临！'
+                  ? '👑 星光大惊喜降临！'
                   : wonPrize.rarity === 'rare'
-                    ? '✨ 稀有远程投喂款！'
-                    : '🌸 甜蜜惊喜款'}
+                    ? '✨ 甜甜加餐惊喜！'
+                    : '🌸 心动小确幸！'}
               </span>
               <div className="my-4 text-6xl">{wonPrize.emoji}</div>
               <h3 className="font-cute text-xl text-[#FF5C93]">{wonPrize.title}</h3>
@@ -328,7 +340,7 @@ export function RewardShopPage({ state, onRedeem, onPullGacha }: RewardShopPageP
                 onClick={() => setWonPrize(null)}
                 className="btn-kawaii mt-5 w-full py-2.5 text-sm"
               >
-                耶！收进我的卡包啦！
+                {wonPrize.effect === 'voucher' ? '耶！收进我的卡包啦！' : '耶！收进我的小金库啦！'}
               </button>
             </motion.div>
           </motion.div>

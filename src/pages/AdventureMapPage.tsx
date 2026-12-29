@@ -238,7 +238,7 @@ export function AdventureMapPage({
             const unlocked = state.exp >= stage.minExp;
             const isCurrent = progress.currentStage.index === stage.index;
             const stageChest = state.chests.find((c) => c.stageIndex === stage.index);
-            const chestUnlockable = stageChest && state.exp >= stageChest.requiredExp;
+            const chestUnlockable = Boolean(stageChest && state.exp >= stageChest.requiredExp);
 
             return (
               <div key={stage.index} className="relative pl-14">
@@ -300,23 +300,25 @@ export function AdventureMapPage({
                           : 'cursor-not-allowed border-[#F0DFE6] bg-[#F9F2F5] text-[#B597A2]'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5">
+                      <span className="flex min-w-0 items-center gap-1.5">
                         {chestUnlockable ? (
                           stageChest.opened ? (
-                            <CheckCircle2 className="h-4 w-4 text-[#58C49E]" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#58C49E]" />
                           ) : (
-                            <Gift className="h-4 w-4 text-[#FF5C93]" />
+                            <Gift className="h-4 w-4 shrink-0 text-[#FF5C93]" />
                           )
                         ) : (
-                          <Lock className="h-3.5 w-3.5" />
+                          <Lock className="h-3.5 w-3.5 shrink-0" />
                         )}
-                        {stageChest.opened
-                          ? `重温：${stageChest.title}`
-                          : chestUnlockable
-                            ? `✨ 可拆封！${stageChest.title}`
-                            : `情书宝箱（需 ${stageChest.requiredExp} EXP）`}
+                        <span className="truncate">
+                          {stageChest.opened
+                            ? `重温：${stageChest.title}`
+                            : chestUnlockable
+                              ? `✨ 可拆封！${stageChest.title}`
+                              : `情书宝箱（需 ${stageChest.requiredExp} EXP）`}
+                        </span>
                       </span>
-                      <span className="text-[10px]">
+                      <span className="ml-2 shrink-0 whitespace-nowrap text-[10px]">
                         {chestUnlockable ? (stageChest.opened ? '再看一次' : '点击拆信') : '未解锁'}
                       </span>
                     </button>
@@ -335,7 +337,7 @@ export function AdventureMapPage({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#5A3643]/40 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#5A3643]/40 p-4 backdrop-blur-sm"
             onClick={() => setReadingChest(null)}
           >
             <motion.div
@@ -381,7 +383,7 @@ export function AdventureMapPage({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#5A3643]/40 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#5A3643]/40 p-4 backdrop-blur-sm"
             onClick={() => setShowNoteModal(false)}
           >
             <motion.div

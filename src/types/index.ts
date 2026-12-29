@@ -39,6 +39,7 @@ export interface ProfileSettings {
 
 export interface LiveFocusState {
   isFocusing: boolean;
+  sessionId?: string | null; // 单次番茄会话唯一ID，防刷新/双端重复结算
   subject: SubjectName;
   durationMinutes: number; // 8 | 25 | 45 | 90
   startedAt: number | null; // epoch ms
@@ -50,6 +51,7 @@ export interface LiveFocusState {
 
 export interface FocusLog {
   id: string;
+  sessionId?: string;
   subject: SubjectName;
   durationMinutes: number;
   coinsEarned: number;
@@ -151,6 +153,7 @@ export interface GachaPrize {
 }
 
 export interface AppState {
+  schemaVersion?: number;
   settings: ProfileSettings;
   coins: number;
   exp: number;
@@ -159,6 +162,7 @@ export interface AppState {
   weeklyLeavePasses: number; // 每周1张周末软萌请假免责券
   gachaPullsThisWeek: number;
   gachaWeekKey: string;
+  lastCompletedSessionId?: string | null;
   liveFocus: LiveFocusState;
   focusLogs: FocusLog[];
   checkins: CheckinRecord[];

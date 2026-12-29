@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Eye, Heart, Send, Smartphone, Settings2, CalendarClock } from 'lucide-react';
-import type { AppState, SchedulePreviewOverride } from '../types';
+import { useEffect, useState } from 'react';
+import { Eye, Heart, Send, Smartphone, Settings2, CalendarHeart } from 'lucide-react';
+import type { AppState } from '../types';
+import { buildRecentActivityCalendar } from '../utils/antiCheat';
 
 const QUICK_PING_BOY = [
   { emoji: '🥺', text: '陪伴官我好想你呀，快夸夸我！' },
@@ -23,8 +24,14 @@ export function LoveMailboxPage({
   const [targetCollegeInput, setTargetCollegeInput] = useState(state.settings.targetCollege);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  useEffect(() => {
+    setTargetCollegeInput(state.settings.targetCollege);
+  }, [state.settings.targetCollege]);
+
   const totalMinutes = state.focusLogs.reduce((acc, l) => acc + l.durationMinutes, 0);
   const flowerCount = state.checkins.filter((c) => Boolean(c.review)).length;
+  const calendarCells = buildRecentActivityCalendar(state, 14);
+  const activeDaysCount = calendarCells.filter((c) => c.active).length;
 
   const handleSend = () => {
     if (!customMsg.trim()) return;
@@ -34,7 +41,7 @@ export function LoveMailboxPage({
 
   return (
     <div className="space-y-4">
-      {/* 1. 专属成长战报 */}
+      {/* 1. 专属成长战报 + 近 14 天小草莓足迹日历 */}
       <section className="card-kawaii p-4">
         <h2 className="font-cute text-lg text-[#5A3643]">📊 {state.settings.girlName}的闪光战报</h2>
         <div className="mt-3 grid grid-cols-3 gap-2.5 text-center">
@@ -49,6 +56,34 @@ export function LoveMailboxPage({
           <div className="rounded-2xl border border-[#FFE0EC] bg-[#FFF8FB] p-3">
             <div className="font-cute text-2xl text-[#8B5CF6]">{state.weeklyLeavePasses}</div>
             <div className="text-[10px] font-extrabold text-[#9A7281]">周末请假免责卡</div>
+          </div>
+        </div>
+
+        {/* 近 14 天元气学习草莓足迹 */}
+        <div className="mt-4 rounded-2xl border border-[#FFE0EC] bg-[#FFF9FB] p-3">
+          <div className="flex items-center justify-between text-[11px] font-black text-[#5A3643]">
+            <span className="inline-flex items-center gap-1">
+              <CalendarHeart className="h-3.5 w-3.5 text-[#FF5C93]" />
+              近 14 天草莓学习足迹
+            </span>
+            <span className="text-[#D93E74]">已点亮 {activeDaysCount}/14 天</span>
+          </div>
+          <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+            {calendarCells.map((cell) => (
+              <div
+                key={cell.dateKey}
+                title={`${cell.dateKey} · 专注 ${cell.focusMinutes} 分钟 · 打卡 ${cell.checkinCount} 次`}
+                className={`flex flex-col items-center justify-center rounded-xl border py-1.5 text-center transition ${
+                  cell.active
+                    ? 'border-[#FF8FB5] bg-gradient-to-b from-[#FFF0F6] to-[#FFE1ED]'
+                    : 'border-[#F2E2E8] bg-white'
+                } ${cell.isToday ? 'ring-2 ring-[#FF5C93]/50' : ''}`}
+              >
+                <span className="text-[9px] font-bold text-[#9A7281]">周{cell.weekdayLabel}</span>
+                <span className="my-0.5 text-sm leading-none">{cell.active ? '🍓' : '🤍'}</span>
+                <span className="text-[9px] font-extrabold text-[#6E4956]">{cell.label}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -77,6 +112,9 @@ export function LoveMailboxPage({
             type="text"
             value={customMsg}
             onChange={(e) => setCustomMsg(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSend();
+            }}
             placeholder="发一条飘屏弹幕给电脑前的陪伴官…"
             className="flex-1 rounded-full border-2 border-[#FFD2E3] bg-white px-4 py-2 text-xs font-bold text-[#5A3643] outline-none focus:border-[#FF5C93]"
           />
@@ -145,36 +183,6 @@ export function LoveMailboxPage({
             >
               {savedNotice ? '已保存✓' : '保存'}
             </button>
-          </div>
-        </div>
-
-        {/* 作息模式预览切换（方便平时演示两种界面） */}
-        <div className="border-t border-dashed border-[#FFE0EC] pt-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-black text-[#8C6573]">
-            <CalendarClock className="h-3.5 w-3.5 text-[#FF8FB5]" />
-            住校 / 周末作息展示模式
-          </div>
-          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-            {(
-              [
-                { v: 'auto', label: '自动按实际时间' },
-                { v: 'boarding_night', label: '预览住校晚间' },
-                { v: 'weekend_sprint', label: '预览周末副本' },
-              ] as { v: SchedulePreviewOverride; label: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.v}
-                type="button"
-                onClick={() => onUpdateSettings({ scheduleOverride: opt.v })}
-                className={`rounded-xl border py-1.5 text-[10px] font-extrabold transition ${
-                  state.settings.scheduleOverride === opt.v
-                    ? 'border-[#FF5C93] bg-[#FFF0F6] text-[#D93E74]'
-                    : 'border-[#FFE4EE] bg-white text-[#8C6573]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
           </div>
         </div>
       </section>

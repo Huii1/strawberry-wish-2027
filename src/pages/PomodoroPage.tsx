@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Play, Square, Volume2, VolumeX, Sparkles, Camera, FastForward } from 'lucide-react';
+import { Play, Square, Volume2, VolumeX, Sparkles, Camera, ShieldCheck } from 'lucide-react';
 import type { AppState, SubjectName } from '../types';
-import { getPomodoroRewards } from '../utils/scheduleEngine';
+import { formatDateKey, getPomodoroRewards } from '../utils/scheduleEngine';
+import { getDailyQuotaSnapshot } from '../utils/antiCheat';
 import { StrawberryBunny } from '../components/StrawberryBunny';
 import { whiteNoiseEngine, type NoiseType } from '../utils/whiteNoise';
 
@@ -28,7 +29,13 @@ interface PomodoroPageProps {
   onStartFocus: (subject: SubjectName, minutes: number) => void;
   onStopFocus: () => void;
   onLeaveScreen: () => void;
-  onCompleteFocus: (subject: SubjectName, minutes: number, leaveCount: number) => void;
+  onCompleteFocus: (monotonicElapsedMs?: number) => {
+    settled: boolean;
+    coins: number;
+    exp: number;
+    cappedByDailyLimit: boolean;
+    reason?: string;
+  };
   onGoCheckin: () => void;
 }
 
@@ -45,26 +52,65 @@ export function PomodoroPage({
   const [noise, setNoise] = useState<NoiseType>(() => whiteNoiseEngine.getCurrent());
   const [remainingSec, setRemainingSec] = useState<number>(selectedMinutes * 60);
   const [gentleTip, setGentleTip] = useState<string | null>(null);
-  const [justFinished, setJustFinished] = useState<{ coins: number; exp: number } | null>(null);
-  const completedRef = useRef(false);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [justFinished, setJustFinished] = useState<{
+    coins: number;
+    exp: number;
+    cappedByDailyLimit: boolean;
+  } | null>(null);
+  const completedSessionRef = useRef<string | null>(null);
+  const monotonicStartRef = useRef<number | null>(null);
 
   const isFocusing = state.liveFocus.isFocusing;
   const endsAt = state.liveFocus.endsAt;
+  const activeSessionId = state.liveFocus.sessionId || (endsAt ? String(endsAt) : null);
 
-  // 同步倒计时跳动
+  // 页面卸载时若未处于专注中则自动停止白噪音，避免幽灵背景音
+  useEffect(() => {
+    return () => {
+      if (!state.liveFocus.isFocusing) {
+        whiteNoiseEngine.stop();
+      }
+    };
+  }, [state.liveFocus.isFocusing]);
+
+  // 同步倒计时跳动（仅真实倒计时自然归零后触发结算，叠加单调时钟防拨表）
   useEffect(() => {
     if (!isFocusing || !endsAt) {
       setRemainingSec(selectedMinutes * 60);
-      completedRef.current = false;
+      setConfirmStop(false);
+      monotonicStartRef.current = null;
       return;
     }
 
     const tick = () => {
       const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       setRemainingSec(left);
-      if (left === 0 && !completedRef.current) {
-        completedRef.current = true;
-        handleFinish(state.liveFocus.subject, state.liveFocus.durationMinutes, state.liveFocus.leaveCount);
+      if (left === 0 && activeSessionId && completedSessionRef.current !== activeSessionId) {
+        completedSessionRef.current = activeSessionId;
+        whiteNoiseEngine.stop();
+        setNoise('off');
+        const monoElapsed =
+          monotonicStartRef.current !== null
+            ? performance.now() - monotonicStartRef.current
+            : undefined;
+        const res = onCompleteFocus(monoElapsed);
+        if (res.settled) {
+          setJustFinished({
+            coins: res.coins,
+            exp: res.exp,
+            cappedByDailyLimit: res.cappedByDailyLimit,
+          });
+          void confetti({
+            particleCount: 85,
+            spread: 75,
+            origin: { y: 0.55 },
+            colors: ['#FF5C93', '#FF9EBB', '#FFE17D', '#72D8B5'],
+          });
+        } else if (res.reason) {
+          setGentleTip(res.reason);
+          window.setTimeout(() => setGentleTip(null), 6000);
+        }
       }
     };
 
@@ -72,7 +118,7 @@ export function PomodoroPage({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFocusing, endsAt, selectedMinutes]);
+  }, [isFocusing, endsAt, activeSessionId, selectedMinutes]);
 
   // 切屏温柔提醒（不扣分、不严厉责备）
   useEffect(() => {
@@ -89,52 +135,50 @@ export function PomodoroPage({
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [isFocusing, onLeaveScreen]);
 
-  const handleFinish = (subject: SubjectName, minutes: number, leaveCount: number) => {
-    whiteNoiseEngine.stop();
-    setNoise('off');
-    const reward = getPomodoroRewards(minutes);
-    onCompleteFocus(subject, minutes, leaveCount);
-    setJustFinished(reward);
-    void confetti({
-      particleCount: 85,
-      spread: 75,
-      origin: { y: 0.55 },
-      colors: ['#FF5C93', '#FF9EBB', '#FFE17D', '#72D8B5'],
-    });
-  };
-
   const handleNoiseSelect = (type: NoiseType) => {
     setNoise(type);
     whiteNoiseEngine.start(type);
   };
 
+  const handleConfirmStop = () => {
+    whiteNoiseEngine.stop();
+    setNoise('off');
+    setConfirmStop(false);
+    onStopFocus();
+  };
+
   const totalSec = (isFocusing ? state.liveFocus.durationMinutes : selectedMinutes) * 60;
-  const elapsedRatio = totalSec > 0 ? (totalSec - remainingSec) / totalSec : 0;
+  const safeRemainingSec = Math.min(totalSec, remainingSec);
+  const elapsedRatio = totalSec > 0 ? (totalSec - safeRemainingSec) / totalSec : 0;
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, '0');
   const ss = String(remainingSec % 60).padStart(2, '0');
   const radius = 92;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - Math.min(1, Math.max(0, elapsedRatio)));
 
+  const todayKey = formatDateKey(new Date());
   const todayMinutes = state.focusLogs
-    .filter((l) => l.dateKey === new Date().toISOString().slice(0, 10))
+    .filter((l) => l.dateKey === todayKey)
     .reduce((acc, l) => acc + l.durationMinutes, 0);
+  const quota = getDailyQuotaSnapshot(state);
 
   return (
     <div className="space-y-4">
       {/* 顶部陪伴官实时状态条 */}
-      <div className="flex items-center justify-between rounded-2xl border-2 border-[#FFD2E3] bg-white/90 px-3.5 py-2.5 shadow-sm">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#5A3643]">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#FFD2E3] bg-white/90 px-3.5 py-2.5 shadow-sm">
+        <div className="flex min-w-0 items-center gap-2 text-xs font-extrabold text-[#5A3643]">
           <span
-            className={`h-2.5 w-2.5 rounded-full ${
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
               state.liveFocus.boyAccompanying ? 'animate-pulse bg-[#47C998]' : 'bg-[#D8B8C4]'
             }`}
           />
-          {state.liveFocus.boyAccompanying
-            ? `${state.settings.boyName}正在实时陪你学习 💗`
-            : `${state.settings.boyName}会在电脑端同步看到你的番茄钟`}
+          <span className="truncate">
+            {state.liveFocus.boyAccompanying
+              ? `${state.settings.boyName}正在实时陪你学习 💗`
+              : `${state.settings.boyName}会在电脑端同步看到你的番茄钟`}
+          </span>
         </div>
-        <span className="rounded-full bg-[#FFF0F6] px-2.5 py-0.5 text-[11px] font-black text-[#FF5C93]">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-[#FFF0F6] px-2.5 py-0.5 text-[11px] font-black text-[#FF5C93]">
           今日 {todayMinutes} 分钟
         </span>
       </div>
@@ -186,13 +230,14 @@ export function PomodoroPage({
           </div>
         </div>
 
-        {/* 专注控制按钮 */}
+        {/* 专注控制按钮（移除提前结算，严守真实专注） */}
         <div className="mt-4 flex w-full flex-col gap-2.5">
           {!isFocusing ? (
             <button
               type="button"
               onClick={() => {
                 setJustFinished(null);
+                monotonicStartRef.current = performance.now();
                 onStartFocus(selectedSubject, selectedMinutes);
               }}
               className="btn-kawaii w-full py-3.5 text-base"
@@ -200,37 +245,51 @@ export function PomodoroPage({
               <Play className="h-5 w-5 fill-white" />
               开始 {selectedMinutes} 分钟专注（+{getPomodoroRewards(selectedMinutes).coins} 草莓币）
             </button>
-          ) : (
-            <div className="flex gap-2.5">
+          ) : !confirmStop ? (
+            <div className="space-y-2">
+              <div className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#FFE0EC] bg-[#FFF8FB] px-3 py-2 text-[11px] font-bold text-[#8C6573]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#FF5C93]" />
+                倒计时自然跑完后自动撒花入账草莓币，加油坚持住呀🍓
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  whiteNoiseEngine.stop();
-                  setNoise('off');
-                  onStopFocus();
-                }}
-                className="btn-kawaii-cream flex-1 py-3 text-xs"
+                onClick={() => setConfirmStop(true)}
+                className="btn-kawaii-cream w-full py-3 text-xs"
               >
                 <Square className="h-4 w-4 text-[#FF5C93]" />
-                先歇一下
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  handleFinish(
-                    state.liveFocus.subject,
-                    state.liveFocus.durationMinutes,
-                    state.liveFocus.leaveCount
-                  )
-                }
-                className="btn-kawaii-butter flex-1 py-3 text-xs"
-                title="提前完成结算（方便实机测试体验撒花结算）"
-              >
-                <FastForward className="h-4 w-4" />
-                提前完成结算
+                中途放弃本轮（不发放草莓币）
               </button>
             </div>
+          ) : (
+            <div className="rounded-2xl border-2 border-[#FFD2E3] bg-[#FFF5F9] p-3 text-center">
+              <p className="text-xs font-black text-[#5A3643]">
+                真的要提前停下吗？现在退出本轮不会拿到草莓币哦🥺
+              </p>
+              <div className="mt-2.5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmStop(false)}
+                  className="btn-kawaii flex-1 py-2 text-xs"
+                >
+                  继续坚持冲完！
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmStop}
+                  className="btn-kawaii-cream flex-1 py-2 text-xs"
+                >
+                  确认歇一会
+                </button>
+              </div>
+            </div>
           )}
+        </div>
+
+        {/* 温柔元气鼓励提示（不在女友端暴露生硬数字上限） */}
+        <div className="mt-3 text-[11px] font-bold text-[#9A7281]">
+          {quota.focusCoinRemaining === 0
+            ? '今天学得超级努力，草莓币小罐子装满啦！继续学习依然记入专注战报哟🍓'
+            : '每一次踏实专注，草莓兔都会为你点亮星光经验值✨'}
         </div>
 
         {/* 完成庆祝卡 */}
@@ -242,10 +301,11 @@ export function PomodoroPage({
           >
             <div className="flex items-center justify-center gap-1 text-sm font-black text-[#FF5C93]">
               <Sparkles className="h-4 w-4" />
-              太棒啦！王木木完成一次专注！
+              太棒啦！{state.settings.girlName}完成一次真实专注！
             </div>
             <p className="mt-1 text-xs font-bold text-[#6E4956]">
               入账 <strong>+{justFinished.coins} 草莓币</strong> · <strong>+{justFinished.exp} 经验值</strong>
+              {justFinished.cappedByDailyLimit && '（今日草莓币小罐子已装满，明天继续攒哟）'}
             </p>
             <button
               type="button"

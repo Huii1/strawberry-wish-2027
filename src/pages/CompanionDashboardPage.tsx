@@ -16,6 +16,8 @@ import {
   Edit3,
   Clock,
   BookOpen,
+  KeyRound,
+  CalendarClock,
 } from 'lucide-react';
 import type {
   AppState,
@@ -23,10 +25,12 @@ import type {
   LimitPeriod,
   RewardCategory,
   RewardItem,
+  SchedulePreviewOverride,
   StampType,
 } from '../types';
 import {
   calculateMonthlyBudget,
+  formatDateKey,
   getGaokaoCountdown,
   getScheduleContext,
 } from '../utils/scheduleEngine';
@@ -54,7 +58,7 @@ interface CompanionDashboardPageProps {
   onSendMailboxNote: (text: string) => void;
   onReviewCheckin: (checkinId: string, stamp: StampType, comment: string, bonusCoins: number) => void;
   onFulfillRedemption: (redemptionId: string, boyNote: string) => void;
-  onUpdateBudgetLimit: (limit: number) => void;
+  onUpdateSettings: (partial: Partial<AppState['settings']>) => void;
   onToggleRewardEnabled: (rewardId: string) => void;
   onAddReward: (reward: Omit<RewardItem, 'id'>) => void;
   onUpdateChestContent: (chestId: string, title: string, content: string) => void;
@@ -68,7 +72,7 @@ export function CompanionDashboardPage({
   onSendMailboxNote,
   onReviewCheckin,
   onFulfillRedemption,
-  onUpdateBudgetLimit,
+  onUpdateSettings,
   onToggleRewardEnabled,
   onAddReward,
   onUpdateChestContent,
@@ -102,6 +106,16 @@ export function CompanionDashboardPage({
   const [chestTitleDraft, setChestTitleDraft] = useState('');
   const [chestContentDraft, setChestContentDraft] = useState('');
 
+  // 登录暗号管理
+  const [girlCodeDraft, setGirlCodeDraft] = useState(state.settings.girlPasscode);
+  const [boyCodeDraft, setBoyCodeDraft] = useState(state.settings.boyPasscode);
+  const [codeSavedTip, setCodeSavedTip] = useState('');
+
+  useEffect(() => {
+    setGirlCodeDraft(state.settings.girlPasscode);
+    setBoyCodeDraft(state.settings.boyPasscode);
+  }, [state.settings.girlPasscode, state.settings.boyPasscode]);
+
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
@@ -118,7 +132,7 @@ export function CompanionDashboardPage({
   const liveMm = String(Math.floor(liveRemainingSec / 60)).padStart(2, '0');
   const liveSs = String(liveRemainingSec % 60).padStart(2, '0');
 
-  const todayKey = now.toISOString().slice(0, 10);
+  const todayKey = formatDateKey(now);
   const todayMinutes = state.focusLogs
     .filter((l) => l.dateKey === todayKey)
     .reduce((acc, l) => acc + l.durationMinutes, 0);
@@ -128,15 +142,31 @@ export function CompanionDashboardPage({
   const visibleCheckins: CheckinRecord[] =
     reviewFilter === 'pending' ? pendingReviews : state.checkins;
 
-  const copyGirlLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}?role=girl&code=${encodeURIComponent(state.settings.girlPasscode)}`;
+  const copySiteUrl = async () => {
+    const url = `${window.location.origin}${window.location.pathname}`;
     try {
       await navigator.clipboard.writeText(url);
-      setCopiedTip('已复制王木木专属免密码链接！直接发微信给她点开就行🍓');
+      setCopiedTip(`已复制官网网址！发给${state.settings.girlName}，凭登录暗号「${state.settings.girlPasscode}」进入🍓`);
     } catch {
       setCopiedTip(`请手动复制：${url}`);
     }
-    window.setTimeout(() => setCopiedTip(''), 4000);
+    window.setTimeout(() => setCopiedTip(''), 4500);
+  };
+
+  const handleSavePasscodes = () => {
+    const g = girlCodeDraft.trim();
+    const b = boyCodeDraft.trim();
+    if (g.length < 4 || b.length < 4) {
+      setCodeSavedTip('暗号至少需要 4 位字符哦～');
+      return;
+    }
+    if (g === b) {
+      setCodeSavedTip('木木暗号和陪伴官暗号不能相同哦，请区分设置！');
+      return;
+    }
+    onUpdateSettings({ girlPasscode: g, boyPasscode: b });
+    setCodeSavedTip('登录暗号已同步到云端！旧设备需要用新暗号重新验证🔐');
+    window.setTimeout(() => setCodeSavedTip(''), 4000);
   };
 
   const handleReviewSubmit = (item: CheckinRecord) => {
@@ -240,11 +270,11 @@ export function CompanionDashboardPage({
             </button>
             <button
               type="button"
-              onClick={copyGirlLink}
+              onClick={copySiteUrl}
               className="btn-kawaii px-4 py-2.5 text-xs"
             >
               <Link2 className="h-4 w-4" />
-              复制王木木手机免密码链接
+              复制官网网址（需暗号登录）
               <Copy className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -380,7 +410,7 @@ export function CompanionDashboardPage({
                 max={200}
                 step={10}
                 value={state.settings.monthlyBudgetLimit}
-                onChange={(e) => onUpdateBudgetLimit(Number(e.target.value))}
+                onChange={(e) => onUpdateSettings({ monthlyBudgetLimit: Number(e.target.value) })}
                 className="mt-2 w-full accent-[#FF5C93]"
               />
               <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#FFE4EE]">
@@ -472,9 +502,9 @@ export function CompanionDashboardPage({
                       onChange={(e) => setNewRewardCategory(e.target.value as RewardCategory)}
                       className="rounded-xl border border-[#FFD2E3] bg-white px-2.5 py-1.5 font-bold"
                     >
-                      <option value="free_love">0元异地高甜</option>
-                      <option value="snack_treat">远程零食奶茶</option>
-                      <option value="monthly_boss">月度盲盒大赏</option>
+                      <option value="free_love">甜蜜心动特权 (¥0)</option>
+                      <option value="snack_treat">馋嘴投喂小食</option>
+                      <option value="monthly_boss">月度星光大赏</option>
                     </select>
                     <button
                       type="button"
@@ -834,6 +864,89 @@ export function CompanionDashboardPage({
               </div>
             </section>
           </div>
+
+          {/* 3. 安全暗号管理 & 作息演示控制（仅陪伴官可见） */}
+          <section className="card-kawaii-soft p-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-black text-[#5A3643]">
+                  <KeyRound className="h-4 w-4 text-[#FF5C93]" />
+                  官网登录暗号管理（仅陪伴官可改）
+                </h3>
+                <p className="mt-0.5 text-[11px] font-semibold text-[#9A7281]">
+                  修改后实时同步云端，所有设备都需要用新暗号才能进入小屋。
+                </p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-black text-[#8C6573]">
+                      {state.settings.girlName}登录暗号
+                    </label>
+                    <input
+                      type="text"
+                      value={girlCodeDraft}
+                      onChange={(e) => setGirlCodeDraft(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#FFD2E3] bg-white px-3 py-1.5 text-xs font-bold text-[#5A3643] outline-none focus:border-[#FF5C93]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black text-[#8C6573]">
+                      {state.settings.boyName}登录暗号
+                    </label>
+                    <input
+                      type="text"
+                      value={boyCodeDraft}
+                      onChange={(e) => setBoyCodeDraft(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#FFD2E3] bg-white px-3 py-1.5 text-xs font-bold text-[#5A3643] outline-none focus:border-[#FF5C93]"
+                    />
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSavePasscodes}
+                    className="btn-kawaii px-4 py-1.5 text-xs"
+                  >
+                    保存新暗号
+                  </button>
+                  {codeSavedTip && (
+                    <span className="text-[11px] font-bold text-[#D93E74]">{codeSavedTip}</span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-black text-[#5A3643]">
+                  <CalendarClock className="h-4 w-4 text-[#FF5C93]" />
+                  住校 / 周末作息展示模式
+                </h3>
+                <p className="mt-0.5 text-[11px] font-semibold text-[#9A7281]">
+                  平时请保持「自动按实际时间」，仅在调试预览界面时临时切换。
+                </p>
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { v: 'auto', label: '自动按实际时间' },
+                      { v: 'boarding_night', label: '预览住校晚间' },
+                      { v: 'weekend_sprint', label: '预览周末副本' },
+                    ] as { v: SchedulePreviewOverride; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      onClick={() => onUpdateSettings({ scheduleOverride: opt.v })}
+                      className={`rounded-xl border py-2 text-[11px] font-extrabold transition ${
+                        state.settings.scheduleOverride === opt.v
+                          ? 'border-[#FF5C93] bg-[#FFF0F6] text-[#D93E74]'
+                          : 'border-[#FFE4EE] bg-white text-[#8C6573]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>

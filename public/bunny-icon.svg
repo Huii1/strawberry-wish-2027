@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <rect width="256" height="256" rx="64" fill="url(#bg)"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE6F0"/>
+      <stop offset="1" stop-color="#FFC2DA"/>
+    </linearGradient>
+  </defs>
+  <!-- Ears -->
+  <ellipse cx="90" cy="76" rx="22" ry="50" transform="rotate(-14 90 76)" fill="#FFFFFF" stroke="#FF8EB4" stroke-width="6"/>
+  <ellipse cx="90" cy="78" rx="11" ry="34" transform="rotate(-14 90 78)" fill="#FFD0E2"/>
+  <ellipse cx="166" cy="76" rx="22" ry="50" transform="rotate(14 166 76)" fill="#FFFFFF" stroke="#FF8EB4" stroke-width="6"/>
+  <ellipse cx="166" cy="78" rx="11" ry="34" transform="rotate(14 166 78)" fill="#FFD0E2"/>
+  <!-- Head -->
+  <ellipse cx="128" cy="148" rx="74" ry="64" fill="#FFFFFF" stroke="#FF8EB4" stroke-width="6"/>
+  <!-- Blush -->
+  <ellipse cx="82" cy="158" rx="14" ry="9" fill="#FFA6C4" opacity="0.7"/>
+  <ellipse cx="174" cy="158" rx="14" ry="9" fill="#FFA6C4" opacity="0.7"/>
+  <!-- Eyes -->
+  <circle cx="98" cy="142" r="9" fill="#5A3643"/>
+  <circle cx="95" cy="139" r="3.2" fill="#FFFFFF"/>
+  <circle cx="158" cy="142" r="9" fill="#5A3643"/>
+  <circle cx="155" cy="139" r="3.2" fill="#FFFFFF"/>
+  <!-- Nose & Mouth -->
+  <ellipse cx="128" cy="153" rx="5.5" ry="4" fill="#FF6B9D"/>
+  <path d="M120 160 Q124 167 128 161 Q132 167 136 160" stroke="#5A3643" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <!-- Strawberry Hairpin -->
+  <path d="M156 102 C164 88, 184 92, 182 108 C180 120, 166 126, 158 122 C150 118, 150 110, 156 102Z" fill="#FF5E93" stroke="#FFFFFF" stroke-width="3"/>
+  <path d="M168 92 L174 84 L178 94" stroke="#6ED8B3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="164" cy="108" r="2" fill="#FFE6A7"/>
+  <circle cx="173" cy="112" r="2" fill="#FFE6A7"/>
+  <circle cx="166" cy="117" r="2" fill="#FFE6A7"/>
+</svg>

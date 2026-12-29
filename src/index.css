@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+:root {
+  --bg-cream: #FFF5F8;
+  --bg-card: #FFFFFF;
+  --pink-soft: #FFE4EE;
+  --pink-border: #FFCCE0;
+  --pink-mid: #FF8FB5;
+  --pink-primary: #FF5C93;
+  --pink-deep: #E04178;
+  --cocoa-text: #5A3643;
+  --cocoa-muted: #9A7281;
+  --butter-yellow: #FFE17D;
+  --mint-milk: #72D8B5;
+  --lavender-milk: #C8A6FF;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Nunito', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei Rounded', 'Microsoft YaHei', sans-serif;
+  background-color: var(--bg-cream);
+  color: var(--cocoa-text);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 198, 222, 0.45) 0%, transparent 40%),
+    radial-gradient(circle at 86% 18%, rgba(255, 229, 178, 0.36) 0%, transparent 35%),
+    radial-gradient(circle at 50% 88%, rgba(255, 189, 217, 0.35) 0%, transparent 45%),
+    radial-gradient(#FFC8DD 1.25px, transparent 1.25px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+.font-cute {
+  font-family: 'ZCOOL KuaiLe', 'Nunito', 'PingFang SC', 'Microsoft YaHei', cursive, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+/* 草莓奶油蓬松卡片 */
+.card-kawaii {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2.5px solid #FFD2E3;
+  border-radius: 26px;
+  box-shadow:
+    0 6px 0 #FFD8E7,
+    0 14px 28px rgba(255, 110, 160, 0.12);
+}
+
+.card-kawaii-soft {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 244, 248, 0.94) 100%);
+  border: 2px solid #FFD9E7;
+  border-radius: 22px;
+  box-shadow: 0 4px 0 #FFE2EE, 0 8px 18px rgba(255, 110, 160, 0.09);
+}
+
+/* 软萌3D糖果按钮 */
+.btn-kawaii {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 800;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #FF7CAB 0%, #FF5C93 100%);
+  color: #FFFFFF;
+  border: 2px solid #FF4D88;
+  box-shadow: 0 5px 0 #D93E74, 0 10px 20px rgba(255, 92, 147, 0.28);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-kawaii:hover {
+  filter: brightness(1.04);
+}
+
+.btn-kawaii:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #D93E74, 0 4px 10px rgba(255, 92, 147, 0.22);
+}
+
+.btn-kawaii:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-kawaii-cream {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 800;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF0F5 100%);
+  color: #5A3643;
+  border: 2px solid #FFC9DC;
+  box-shadow: 0 4px 0 #FFD3E3, 0 8px 16px rgba(255, 110, 160, 0.12);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+}
+
+.btn-kawaii-cream:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #FFD3E3;
+}
+
+.btn-kawaii-butter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 800;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #FFF1A8 0%, #FFD966 100%);
+  color: #6B4423;
+  border: 2px solid #F2BF3F;
+  box-shadow: 0 4px 0 #DCA423, 0 8px 16px rgba(242, 191, 63, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+}
+
+.btn-kawaii-butter:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #DCA423;
+}
+
+/* 拍立得相纸手账风格 */
+.polaroid-card {
+  background: #FFFFFF;
+  border: 2px solid #FFE0EC;
+  border-radius: 18px;
+  padding: 10px 10px 16px 10px;
+  box-shadow: 0 8px 20px rgba(235, 128, 166, 0.16);
+  position: relative;
+}
+
+.washi-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 76px;
+  height: 20px;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(255, 163, 197, 0.72),
+    rgba(255, 163, 197, 0.72) 8px,
+    rgba(255, 224, 236, 0.8) 8px,
+    rgba(255, 224, 236, 0.8) 16px
+  );
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(255, 107, 157, 0.12);
+}
+
+/* 柔和樱花飘落动效 */
+@keyframes petalFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(42px, 105vh, 0) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+.sakura-petal {
+  position: fixed;
+  top: -24px;
+  pointer-events: none;
+  z-index: 1;
+  animation-name: petalFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* 隐藏滚动条保留流畅滑动 */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 安全区域底部留白 */
+.pb-safe {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-nav-safe {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
